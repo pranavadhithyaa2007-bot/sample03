@@ -239,10 +239,10 @@ const LEVELS = [
       { id: "LF-03", x: 0, y: 5, dir: 0, color: "#6366f1" },
     ],
     items: [
-      { id: 1, x: 3, y: 0, type: "keys" },
-      { id: 2, x: 5, y: 2, type: "phone" },
-      { id: 3, x: 3, y: 5, type: "device" },
-      { id: 4, x: 6, y: 3, type: "toy" },
+      { id: 1, x: 3, y: 0, type: "keys", hidden: true },
+      { id: 2, x: 5, y: 2, type: "phone", hidden: true },
+      { id: 3, x: 3, y: 5, type: "device", hidden: true },
+      { id: 4, x: 6, y: 3, type: "toy", hidden: false },
     ],
     boxes: [
       { x: 7, y: 0, type: "keys", capacity: 1 },
@@ -927,6 +927,25 @@ function drawRoom() {
     if (item.collected || item.sorted || item === draggingItem) return;
     const px = offsetX + item.x * tileSize + tileSize / 2;
     const py = offsetY + item.y * tileSize + tileSize / 2 + Math.sin(animTick * 2 + item.id) * 2.5;
+
+    if (item.hidden && !item.identified) {
+      // Hidden object: render mystery parcel until scanned
+      ctx.beginPath();
+      ctx.arc(px, py, tileSize * 0.27, 0, Math.PI * 2);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fill();
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#334155";
+      ctx.font = `bold ${Math.floor(tileSize * 0.28)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("?", px, py + 1);
+      return;
+    }
+
     const c = ITEM_COLORS[item.type];
 
     // Glow
