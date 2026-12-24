@@ -41,6 +41,7 @@ const exitBackBtn = document.getElementById("exit-back-btn");
 const levelGrid = document.getElementById("level-grid");
 const backToMenuBtn = document.getElementById("back-to-menu-btn");
 const supervisorMsgEl = document.getElementById("supervisor-msg");
+const clueScannerEl = document.getElementById("clue-scanner");
 
 function setSupervisorMsg(msg) {
   if (supervisorMsgEl) supervisorMsgEl.textContent = msg;
@@ -55,13 +56,46 @@ const DIRS = [
 ];
 
 const ITEM_COLORS = {
-  keys: { main: "#0ea5e9", light: "#e0f2fe", dark: "#0369a1", name: "Holo-Keys" },
-  bag: { main: "#f59e0b", light: "#fef3c7", dark: "#b45309", name: "Travel Bag" },
-  book: { main: "#10b981", light: "#d1fae5", dark: "#047857", name: "Lost Book" },
-  phone: { main: "#8b5cf6", light: "#ede9fe", dark: "#5b21b6", name: "Smart Phone" },
-  toy: { main: "#f43f5e", light: "#ffe4e6", dark: "#be123c", name: "Robot Toy" },
-  device: { main: "#6366f1", light: "#e0e7ff", dark: "#4338ca", name: "Electronic Device" },
+  keys: { main: "#0ea5e9", light: "#e0f2fe", dark: "#0369a1", name: "Holo-Keys", colour: "Cyan", shape: "Notched Ring", size: "Small", category: "Access" },
+  bag: { main: "#f59e0b", light: "#fef3c7", dark: "#b45309", name: "Travel Bag", colour: "Amber", shape: "Rounded Satchel", size: "Large", category: "Luggage" },
+  book: { main: "#10b981", light: "#d1fae5", dark: "#047857", name: "Lost Book", colour: "Emerald", shape: "Rectangular Volume", size: "Medium", category: "Print" },
+  phone: { main: "#8b5cf6", light: "#ede9fe", dark: "#5b21b6", name: "Smart Phone", colour: "Violet", shape: "Slim Slab", size: "Compact", category: "Electronics" },
+  toy: { main: "#f43f5e", light: "#ffe4e6", dark: "#be123c", name: "Robot Toy", colour: "Coral", shape: "Boxy Figure", size: "Small", category: "Recreation" },
+  device: { main: "#6366f1", light: "#e0e7ff", dark: "#4338ca", name: "Electronic Device", colour: "Indigo", shape: "Flat Module", size: "Medium", category: "Tech" },
 };
+
+function identifyObjectByClues(itemType) {
+  const spec = ITEM_COLORS[itemType];
+  const allClues = [
+    { label: "Colour", value: spec.colour },
+    { label: "Shape", value: spec.shape },
+    { label: "Size", value: spec.size },
+    { label: "Category", value: spec.category },
+  ];
+  // Sample 2-3 partial clues
+  const shuffled = allClues.sort(() => Math.random() - 0.5).slice(0, 3);
+  const matched = Object.entries(ITEM_COLORS).find(([, s]) =>
+    shuffled.every((c) => s[c.label.toLowerCase()] === c.value)
+  );
+  return {
+    clues: shuffled,
+    identifiedName: matched ? matched[1].name : spec.name,
+  };
+}
+
+function updateClueScanner(botId, scan) {
+  if (!clueScannerEl) return;
+  if (!scan) {
+    clueScannerEl.innerHTML = `<p class="hint-text">Bots identify objects using partial clues (colour, shape, size, category) on pickup.</p>`;
+    return;
+  }
+  const tags = scan.clues.map((c) => `<span class="clue-tag">${c.label}: ${c.value}</span>`).join("");
+  clueScannerEl.innerHTML = `
+    <div><strong>${botId}</strong> scanned partial clues:</div>
+    <div class="clue-tags">${tags}</div>
+    <div class="clue-result">Identified: ${scan.identifiedName}</div>
+  `;
+}
 
 const PAD_TYPES = {
   left: { id: "left", name: "Turn Left", symbol: "↺", color: "#8b5cf6" },
@@ -251,6 +285,7 @@ function loadLevel(idx) {
 
   overlayBanner.classList.add("hidden");
   setSupervisorMsg("Ready to calibrate! Rotate bots or place pads, then press Run.");
+  updateClueScanner(null, null);
   updateUI();
   renderPalette();
 }
@@ -268,6 +303,7 @@ function resetSimulationOnly() {
     b.carrying = null;
   });
   state.effects = [];
+  updateClueScanner(null, null);
   setSupervisorMsg("Positions reset. Ready when you are!");
   const lvl = LEVELS[currentLevelIdx];
   state.items = lvl.items.map((it) => ({ ...it, collected: false, sorted: false }));
@@ -371,8 +407,10 @@ function stepSimulation() {
         if (item) {
           item.collected = true;
           bot.carrying = item;
+          const scan = identifyObjectByClues(item.type);
           state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[item.type].main, life: 1 });
-          setSupervisorMsg(`${bot.id} picked up the ${ITEM_COLORS[item.type].name}!`);
+          updateClueScanner(bot.id, scan);
+          setSupervisorMsg(`${bot.id} scanned clues → Identified ${scan.identifiedName}!`);
           playTone(660, 0.09, "triangle");
         }
       }
