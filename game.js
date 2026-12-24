@@ -258,16 +258,58 @@ const LEVELS = [
   },
 ];
 
-// Audio Synthesizer
+// Audio Synthesizer & Ambient Background Music
 let audioCtx = null;
 let soundEnabled = true;
+let bgmTimer = null;
+let bgmStep = 0;
+const BGM_NOTES = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63];
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function startBackgroundMusic() {
+  if (!soundEnabled || bgmTimer) return;
+  try {
+    ensureAudioCtx();
+    bgmTimer = setInterval(() => {
+      if (!soundEnabled || !audioCtx) return;
+      const freq = BGM_NOTES[bgmStep % BGM_NOTES.length];
+      bgmStep++;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.018, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.45);
+    }, 520);
+  } catch {
+    // Ignore audio errors if blocked
+  }
+}
+
+function stopBackgroundMusic() {
+  if (bgmTimer) {
+    clearInterval(bgmTimer);
+    bgmTimer = null;
+  }
+}
 
 function playTone(freq, duration = 0.08, type = "sine", vol = 0.08) {
   if (!soundEnabled) return;
   try {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
+    ensureAudioCtx();
+    startBackgroundMusic();
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = type;
@@ -853,6 +895,11 @@ overlayNextBtn.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
 soundToggleBtn.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
+  if (soundEnabled) {
+    startBackgroundMusic();
+  } else {
+    stopBackgroundMusic();
+  }
 });
 
 // 2D Rendering
