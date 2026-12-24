@@ -256,6 +256,7 @@ let dragX = 0;
 let dragY = 0;
 let suppressNextClick = false;
 let score = 0;
+let unlockedLevelIdx = 0;
 
 function addScore(delta) {
   score = Math.max(0, score + delta);
@@ -342,11 +343,33 @@ function stopSimulation() {
   runBtn.textContent = "▶ Calibrate & Run";
 }
 
+function checkLevelCompletion() {
+  const allSorted = state.items.every((it) => it.sorted);
+  if (!allSorted) return false;
+
+  if (!state.toolLocked) {
+    setSupervisorMsg("All items sorted! Now lock the Detection Tool sliders to complete the level.");
+    return false;
+  }
+
+  stopSimulation();
+  playSuccessJingle();
+  if (currentLevelIdx + 1 > unlockedLevelIdx && currentLevelIdx + 1 < LEVELS.length) {
+    unlockedLevelIdx = currentLevelIdx + 1;
+  }
+  setSupervisorMsg("Calibration & sorting complete! Next level unlocked.");
+  showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
+  return true;
+}
+
 function updateUI() {
   const lvl = LEVELS[currentLevelIdx];
   levelIndicator.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
   levelTitleEl.textContent = lvl.title;
   levelDescEl.textContent = lvl.desc;
+  if (nextLevelBtn) {
+    nextLevelBtn.disabled = currentLevelIdx >= unlockedLevelIdx;
+  }
 
   const sortedCount = state.items.filter((i) => i.sorted).length;
   sortedIndicator.textContent = `${sortedCount} / ${state.items.length}`;
@@ -464,14 +487,7 @@ function stepSimulation() {
   updateUI();
 
   // Check win/loss
-  const allSorted = state.items.every((it) => it.sorted);
-  if (allSorted) {
-    stopSimulation();
-    playSuccessJingle();
-    setSupervisorMsg("All items sorted! Fantastic calibration!");
-    showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
-    return;
-  }
+  if (checkLevelCompletion()) return;
 
   if (state.steps >= state.maxSteps) {
     stopSimulation();
@@ -557,13 +573,7 @@ canvas.addEventListener("pointerup", (e) => {
         setSupervisorMsg(`Manual sort! ${ITEM_COLORS[draggingItem.type].name} stored (${box.count}/${box.capacity}). (+100 pts)`);
         playTone(880, 0.12, "triangle", 0.1);
         updateUI();
-
-        if (state.items.every((it) => it.sorted)) {
-          stopSimulation();
-          playSuccessJingle();
-          setSupervisorMsg("All items sorted! Fantastic calibration!");
-          showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
-        }
+        checkLevelCompletion();
       }
     } else {
       addScore(-30);
@@ -670,6 +680,7 @@ function updateDetectionTool() {
   if (state.toolLocked && !wasLocked) {
     playTone(740, 0.1, "triangle", 0.08);
     setSupervisorMsg("Detection Tool locked onto hidden target! Ready to run.");
+    checkLevelCompletion();
   } else if (wasLocked && !state.toolLocked && currentLevelIdx > 0) {
     addScore(-10);
     setSupervisorMsg("Unnecessary calibration adjustment! Tool unlocked. (-10 pts)");
@@ -707,7 +718,9 @@ clearPadsBtn.addEventListener("click", () => {
 });
 
 prevLevelBtn.addEventListener("click", () => loadLevel(currentLevelIdx - 1));
-nextLevelBtn.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+nextLevelBtn.addEventListener("click", () => {
+  if (currentLevelIdx < unlockedLevelIdx) loadLevel(currentLevelIdx + 1);
+});
 
 overlayRetryBtn.addEventListener("click", () => resetSimulationOnly());
 overlayNextBtn.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
@@ -1035,10 +1048,14 @@ function enterGame(levelIndex = 0) {
 function populateLevelGrid() {
   levelGrid.innerHTML = "";
   LEVELS.forEach((lvl, idx) => {
+    const locked = idx > unlockedLevelIdx;
     const btn = document.createElement("button");
     btn.className = "level-item-btn";
-    btn.innerHTML = `<span>${lvl.title}</span><span>Play →</span>`;
-    btn.addEventListener("click", () => enterGame(idx));
+    btn.disabled = locked;
+    btn.innerHTML = `<span>${lvl.title}</span><span>${locked ? "🔒 Locked" : "Play →"}</span>`;
+    if (!locked) {
+      btn.addEventListener("click", () => enterGame(idx));
+    }
     levelGrid.appendChild(btn);
   });
 }
