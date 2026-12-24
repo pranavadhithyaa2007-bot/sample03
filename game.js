@@ -174,6 +174,9 @@ const LEVELS = [
       [2, 2], [3, 2], [5, 2], [6, 2],
       [2, 4], [6, 4],
     ],
+    movingObstacles: [
+      { x: 4, y: 2, dx: 0, dy: 1, minX: 4, maxX: 4, minY: 2, maxY: 4 },
+    ],
     bots: [
       { id: "LF-01", x: 1, y: 1, dir: 0, color: "#0ea5e9" },
       { id: "LF-02", x: 7, y: 5, dir: 2, color: "#f59e0b" },
@@ -225,6 +228,10 @@ const LEVELS = [
     walls: [
       [2, 1], [4, 1], [6, 1],
       [2, 4], [4, 4], [6, 4],
+    ],
+    movingObstacles: [
+      { x: 3, y: 1, dx: 0, dy: 1, minX: 3, maxX: 3, minY: 1, maxY: 4 },
+      { x: 5, y: 4, dx: 0, dy: -1, minX: 5, maxX: 5, minY: 1, maxY: 4 },
     ],
     bots: [
       { id: "LF-01", x: 0, y: 0, dir: 0, color: "#0ea5e9" },
@@ -320,6 +327,15 @@ function loadLevel(idx) {
     items: lvl.items.map((it) => ({ ...it, collected: false, sorted: false, identified: false })),
     boxes: lvl.boxes.map((bx) => ({ ...bx, count: 0, capacity: bx.capacity ?? 1 })),
     walls: new Set(lvl.walls.map(([x, y]) => `${x},${y}`)),
+    movingObstacles: (lvl.movingObstacles || []).map((ob) => ({
+      ...ob,
+      startX: ob.x,
+      startY: ob.y,
+      startDx: ob.dx,
+      startDy: ob.dy,
+      renderX: ob.x,
+      renderY: ob.y,
+    })),
     pads: {}, // "x,y" -> "left" | "right" | "uturn"
     padsRemaining: { ...lvl.padsAvailable },
     targetFreq: idx === 0 ? 50 : 20 + ((idx * 23 + 17) % 65),
@@ -358,6 +374,14 @@ function resetSimulationOnly() {
     b.carrying = null;
   });
   state.effects = [];
+  state.movingObstacles.forEach((ob) => {
+    ob.x = ob.startX;
+    ob.y = ob.startY;
+    ob.dx = ob.startDx;
+    ob.dy = ob.startDy;
+    ob.renderX = ob.startX;
+    ob.renderY = ob.startY;
+  });
   updateClueScanner(null, null);
   setSupervisorMsg("Positions reset. Ready when you are!");
   const lvl = LEVELS[currentLevelIdx];
@@ -450,6 +474,16 @@ function stepSimulation() {
   if (!state.running) return;
   state.steps++;
 
+  // Move patrolling obstacles first
+  state.movingObstacles.forEach((ob) => {
+    const nx = ob.x + ob.dx;
+    const ny = ob.y + ob.dy;
+    if (nx < ob.minX || nx > ob.maxX) ob.dx *= -1;
+    if (ny < ob.minY || ny > ob.maxY) ob.dy *= -1;
+    ob.x += ob.dx;
+    ob.y += ob.dy;
+  });
+
   state.bots.forEach((bot) => {
     const d = DIRS[bot.dir];
     const nx = bot.x + d.dx;
@@ -457,10 +491,24 @@ function stepSimulation() {
 
     const outOfBounds = nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows;
     const hitWall = state.walls.has(`${nx},${ny}`);
+    const hitObstacle = state.movingObstacles.some((ob) => ob.x === nx && ob.y === ny);
 
-    if (outOfBounds || hitWall) {
-      // Bounce / turn right on wall
+    if (outOfBounds || hitWall || hitObstacle) {
+      // Bounce / turn right on wall or obstacle
       bot.dir = (bot.dir + 1) % 4;
+      if (hitObstacle) {
+        state.effects.push({ x: nx, y: ny, color: "#ef4444", life: 1 });
+        if (bot.carrying) {
+          const dropped = bot.carrying;
+          dropped.collected = false;
+          dropped.x = bot.x;
+          dropped.y = bot.y;
+          bot.carrying = null;
+          setSupervisorMsg(`Collision! ${bot.id} hit a patrol obstacle and dropped ${ITEM_COLORS[dropped.type].name}!`);
+        } else {
+          setSupervisorMsg(`${bot.id} dodged a moving obstacle!`);
+        }
+      }
       playTone(220, 0.06, "square", 0.04);
     } else {
       bot.x = nx;
@@ -899,6 +947,31 @@ function drawRoom() {
     ctx.fill();
     drawItemIcon(ctx, draggingItem.type, dragX, dragY, tileSize * 0.38);
   }
+
+  // Moving Obstacles (Patrol Drones)
+  state.movingObstacles.forEach((ob) => {
+    ob.renderX += (ob.x - ob.renderX) * 0.22;
+    ob.renderY += (ob.y - ob.renderY) * 0.22;
+    const cx = offsetX + ob.renderX * tileSize + tileSize / 2;
+    const cy = offsetY + ob.renderY * tileSize + tileSize / 2;
+    const r = tileSize * 0.28;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = "#334155";
+    roundRect(ctx, -r, -r, r * 2, r * 2, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Warning beacon
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
+    ctx.fillStyle = Math.sin(animTick * 4) > 0 ? "#ef4444" : "#f59e0b";
+    ctx.fill();
+    ctx.restore();
+  });
 
   // Robotic Characters (with smooth movement & bobbing)
   state.bots.forEach((bot) => {
