@@ -27,6 +27,8 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayMsg = document.getElementById("overlay-msg");
 const overlayRetryBtn = document.getElementById("overlay-retry-btn");
 const overlayNextBtn = document.getElementById("overlay-next-btn");
+const overlayScoreEl = document.getElementById("overlay-score");
+const overlaySortedEl = document.getElementById("overlay-sorted");
 
 // Main Menu Elements
 const mainMenu = document.getElementById("main-menu");
@@ -607,8 +609,13 @@ function showOverlay(icon, title, msg, isWin) {
   overlayIcon.textContent = icon;
   overlayTitle.textContent = title;
   overlayMsg.textContent = msg;
+  if (overlayScoreEl) overlayScoreEl.textContent = score;
+  if (overlaySortedEl && state) {
+    const sortedCount = state.items.filter((i) => i.sorted).length;
+    overlaySortedEl.textContent = `${sortedCount} / ${state.items.length}`;
+  }
   overlayNextBtn.style.display = isWin ? "inline-block" : "none";
-  overlayNextBtn.textContent = currentLevelIdx === LEVELS.length - 1 ? "Play Again" : "Next Level";
+  overlayNextBtn.textContent = currentLevelIdx === LEVELS.length - 1 ? "Play Again" : "Continue →";
   overlayBanner.classList.remove("hidden");
 }
 
