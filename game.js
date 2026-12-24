@@ -80,8 +80,9 @@ function identifyObjectByClues(itemType) {
     { label: "Size", value: spec.size },
     { label: "Category", value: spec.category },
   ];
-  // Sample 2-3 partial clues
-  const shuffled = allClues.sort(() => Math.random() - 0.5).slice(0, 3);
+  // Sample 2 partial clues on hard levels (confusing clues), 3 on normal levels
+  const clueCount = state && state.isHard ? 2 : 3;
+  const shuffled = allClues.sort(() => Math.random() - 0.5).slice(0, clueCount);
   const matched = Object.entries(ITEM_COLORS).find(([, s]) =>
     shuffled.every((c) => s[c.label.toLowerCase()] === c.value)
   );
@@ -212,6 +213,37 @@ const LEVELS = [
       { x: 4, y: 5, type: "device" },
     ],
   },
+  {
+    title: "Level 6: High-Security Bay",
+    desc: "4 objects, confusing clues, restricted 1-slot storage, and limited calibration attempts!",
+    cols: 9,
+    rows: 6,
+    maxSteps: 28,
+    maxCalibrationAttempts: 8,
+    isHard: true,
+    padsAvailable: { left: 2, right: 2, uturn: 1 },
+    walls: [
+      [2, 1], [4, 1], [6, 1],
+      [2, 4], [4, 4], [6, 4],
+    ],
+    bots: [
+      { id: "LF-01", x: 0, y: 0, dir: 0, color: "#0ea5e9" },
+      { id: "LF-02", x: 8, y: 2, dir: 2, color: "#8b5cf6" },
+      { id: "LF-03", x: 0, y: 5, dir: 0, color: "#6366f1" },
+    ],
+    items: [
+      { id: 1, x: 3, y: 0, type: "keys" },
+      { id: 2, x: 5, y: 2, type: "phone" },
+      { id: 3, x: 3, y: 5, type: "device" },
+      { id: 4, x: 6, y: 3, type: "toy" },
+    ],
+    boxes: [
+      { x: 7, y: 0, type: "keys", capacity: 1 },
+      { x: 1, y: 2, type: "phone", capacity: 1 },
+      { x: 7, y: 5, type: "device", capacity: 1 },
+      { x: 8, y: 3, type: "toy", capacity: 1 },
+    ],
+  },
 ];
 
 // Audio Synthesizer
@@ -293,6 +325,8 @@ function loadLevel(idx) {
     targetFreq: idx === 0 ? 50 : 20 + ((idx * 23 + 17) % 65),
     targetSens: idx === 0 ? 50 : 25 + ((idx * 31 + 13) % 60),
     toolLocked: idx === 0,
+    isHard: Boolean(lvl.isHard),
+    calibrationAttemptsLeft: lvl.maxCalibrationAttempts ?? Infinity,
   };
 
   selectedPadType = null;
@@ -658,6 +692,16 @@ function updateDetectionTool() {
   signalFillEl.classList.toggle("locked", state.toolLocked);
   matchStatusEl.classList.toggle("locked", state.toolLocked);
   matchStatusEl.textContent = state.toolLocked ? "LOCKED ✓" : `${matchPct}%`;
+
+  if (state.calibrationAttemptsLeft !== Infinity && !state.toolLocked) {
+    state.calibrationAttemptsLeft = Math.max(0, state.calibrationAttemptsLeft - 1);
+    if (state.calibrationAttemptsLeft === 0) {
+      stopSimulation();
+      playTone(180, 0.2, "sawtooth", 0.06);
+      showOverlay("🔒", "Calibration Locked Out", "You ran out of calibration attempts! Reset the level to try again.", false);
+      return;
+    }
+  }
 
   if (calibrationFeedbackEl) {
     calibrationFeedbackEl.classList.remove("correct", "partial", "off");
