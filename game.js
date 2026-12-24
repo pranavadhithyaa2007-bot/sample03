@@ -902,8 +902,48 @@ soundToggleBtn.addEventListener("click", () => {
   }
 });
 
+// Keyboard Controls
+window.addEventListener("keydown", (e) => {
+  if (!state || mainMenu && !mainMenu.classList.contains("hidden")) return;
+
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    if (!state.running && overlayBanner.classList.contains("hidden")) {
+      runBtn.click();
+    }
+  } else if (e.key === "r" || e.key === "R") {
+    resetSimulationOnly();
+    playTone(320, 0.05);
+  } else if (e.key === "m" || e.key === "M") {
+    soundToggleBtn.click();
+  } else if (e.key === "Escape") {
+    backToMenuBtn.click();
+  } else if (!state.running && state.bots.length > 0) {
+    const dirMap = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 };
+    if (e.key in dirMap) {
+      e.preventDefault();
+      state.bots[0].dir = dirMap[e.key];
+      state.bots[0].startDir = dirMap[e.key];
+      playTone(400 + dirMap[e.key] * 60, 0.06);
+    } else if (e.key === "1") {
+      selectedPadType = "left";
+      renderPalette();
+    } else if (e.key === "2") {
+      selectedPadType = "right";
+      renderPalette();
+    } else if (e.key === "3") {
+      selectedPadType = "uturn";
+      renderPalette();
+    }
+  }
+});
+
 // 2D Rendering
 function drawRoom() {
+  if (appShell && appShell.classList.contains("hidden")) {
+    requestAnimationFrame(drawRoom);
+    return;
+  }
   animTick += 0.05;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
