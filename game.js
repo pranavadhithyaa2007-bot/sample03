@@ -24,6 +24,23 @@ const overlayMsg = document.getElementById("overlay-msg");
 const overlayRetryBtn = document.getElementById("overlay-retry-btn");
 const overlayNextBtn = document.getElementById("overlay-next-btn");
 
+// Main Menu Elements
+const mainMenu = document.getElementById("main-menu");
+const appShell = document.getElementById("app-shell");
+const menuActions = document.querySelector(".menu-actions");
+const menuStartBtn = document.getElementById("menu-start-btn");
+const menuLevelsBtn = document.getElementById("menu-levels-btn");
+const menuInstructionsBtn = document.getElementById("menu-instructions-btn");
+const menuExitBtn = document.getElementById("menu-exit-btn");
+const menuLevelsPanel = document.getElementById("menu-levels-panel");
+const menuInstructionsPanel = document.getElementById("menu-instructions-panel");
+const menuExitPanel = document.getElementById("menu-exit-panel");
+const levelsBackBtn = document.getElementById("levels-back-btn");
+const instructionsBackBtn = document.getElementById("instructions-back-btn");
+const exitBackBtn = document.getElementById("exit-back-btn");
+const levelGrid = document.getElementById("level-grid");
+const backToMenuBtn = document.getElementById("back-to-menu-btn");
+
 // Directions: 0 = Right, 1 = Down, 2 = Left, 3 = Up
 const DIRS = [
   { dx: 1, dy: 0, angle: 0, label: "→" },
@@ -680,6 +697,65 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
+
+// Main Menu Logic
+function showMenuPanel(panel) {
+  menuActions.classList.add("hidden");
+  menuLevelsPanel.classList.add("hidden");
+  menuInstructionsPanel.classList.add("hidden");
+  menuExitPanel.classList.add("hidden");
+  if (panel) {
+    panel.classList.remove("hidden");
+  } else {
+    menuActions.classList.remove("hidden");
+  }
+}
+
+function enterGame(levelIndex = 0) {
+  loadLevel(levelIndex);
+  mainMenu.classList.add("hidden");
+  appShell.classList.remove("hidden");
+  playTone(520, 0.08, "triangle");
+}
+
+function populateLevelGrid() {
+  levelGrid.innerHTML = "";
+  LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "level-item-btn";
+    btn.innerHTML = `<span>${lvl.title}</span><span>Play →</span>`;
+    btn.addEventListener("click", () => enterGame(idx));
+    levelGrid.appendChild(btn);
+  });
+}
+
+menuStartBtn.addEventListener("click", () => enterGame(0));
+menuLevelsBtn.addEventListener("click", () => {
+  populateLevelGrid();
+  showMenuPanel(menuLevelsPanel);
+  playTone(440, 0.05);
+});
+menuInstructionsBtn.addEventListener("click", () => {
+  showMenuPanel(menuInstructionsPanel);
+  playTone(440, 0.05);
+});
+menuExitBtn.addEventListener("click", () => {
+  playTone(300, 0.06);
+  window.close();
+  showMenuPanel(menuExitPanel);
+});
+
+levelsBackBtn.addEventListener("click", () => showMenuPanel(null));
+instructionsBackBtn.addEventListener("click", () => showMenuPanel(null));
+exitBackBtn.addEventListener("click", () => showMenuPanel(null));
+
+backToMenuBtn.addEventListener("click", () => {
+  stopSimulation();
+  appShell.classList.add("hidden");
+  mainMenu.classList.remove("hidden");
+  showMenuPanel(null);
+  playTone(360, 0.05);
+});
 
 // Start
 loadLevel(0);
