@@ -55,10 +55,12 @@ const DIRS = [
 ];
 
 const ITEM_COLORS = {
-  cyan: { main: "#0ea5e9", light: "#e0f2fe", dark: "#0369a1", name: "Holo-Key" },
-  amber: { main: "#f59e0b", light: "#fef3c7", dark: "#b45309", name: "Quantum Watch" },
-  emerald: { main: "#10b981", light: "#d1fae5", dark: "#047857", name: "Astro-Mug" },
-  violet: { main: "#8b5cf6", light: "#ede9fe", dark: "#5b21b6", name: "Data-Core" },
+  keys: { main: "#0ea5e9", light: "#e0f2fe", dark: "#0369a1", name: "Holo-Keys" },
+  bag: { main: "#f59e0b", light: "#fef3c7", dark: "#b45309", name: "Travel Bag" },
+  book: { main: "#10b981", light: "#d1fae5", dark: "#047857", name: "Lost Book" },
+  phone: { main: "#8b5cf6", light: "#ede9fe", dark: "#5b21b6", name: "Smart Phone" },
+  toy: { main: "#f43f5e", light: "#ffe4e6", dark: "#be123c", name: "Robot Toy" },
+  device: { main: "#6366f1", light: "#e0e7ff", dark: "#4338ca", name: "Electronic Device" },
 };
 
 const PAD_TYPES = {
@@ -80,8 +82,8 @@ const LEVELS = [
       [3, 1], [3, 2], [5, 3], [5, 4],
     ],
     bots: [{ id: "LF-01", x: 1, y: 2, dir: 1, color: "#0ea5e9" }],
-    items: [{ id: 1, x: 4, y: 2, type: "cyan" }],
-    boxes: [{ x: 7, y: 2, type: "cyan" }],
+    items: [{ id: 1, x: 4, y: 2, type: "keys" }],
+    boxes: [{ x: 7, y: 2, type: "keys" }],
   },
   {
     title: "Level 2: Corner Turn",
@@ -94,8 +96,8 @@ const LEVELS = [
       [4, 1], [4, 2], [4, 3],
     ],
     bots: [{ id: "LF-01", x: 1, y: 1, dir: 0, color: "#0ea5e9" }],
-    items: [{ id: 1, x: 3, y: 1, type: "amber" }],
-    boxes: [{ x: 3, y: 4, type: "amber" }],
+    items: [{ id: 1, x: 3, y: 1, type: "bag" }],
+    boxes: [{ x: 3, y: 4, type: "bag" }],
   },
   {
     title: "Level 3: Dual Sorting",
@@ -112,17 +114,17 @@ const LEVELS = [
       { id: "LF-02", x: 7, y: 4, dir: 2, color: "#10b981" },
     ],
     items: [
-      { id: 1, x: 2, y: 1, type: "cyan" },
-      { id: 2, x: 6, y: 4, type: "emerald" },
+      { id: 1, x: 2, y: 1, type: "keys" },
+      { id: 2, x: 6, y: 4, type: "book" },
     ],
     boxes: [
-      { x: 2, y: 4, type: "cyan" },
-      { x: 6, y: 1, type: "emerald" },
+      { x: 2, y: 4, type: "keys" },
+      { x: 6, y: 1, type: "book" },
     ],
   },
   {
     title: "Level 4: Cross-Traffic",
-    desc: "Use a U-Turn pad or Turn Pads to bounce back after grabbing the Quantum Watch.",
+    desc: "Use a U-Turn pad or Turn Pads to bounce back after grabbing the Travel Bag and Smart Phone.",
     cols: 9,
     rows: 6,
     maxSteps: 22,
@@ -136,17 +138,17 @@ const LEVELS = [
       { id: "LF-02", x: 7, y: 5, dir: 2, color: "#f59e0b" },
     ],
     items: [
-      { id: 1, x: 4, y: 1, type: "amber" },
-      { id: 2, x: 4, y: 5, type: "violet" },
+      { id: 1, x: 4, y: 1, type: "bag" },
+      { id: 2, x: 4, y: 5, type: "phone" },
     ],
     boxes: [
-      { x: 1, y: 1, type: "amber" },
-      { x: 4, y: 3, type: "violet" },
+      { x: 1, y: 1, type: "bag" },
+      { x: 4, y: 3, type: "phone" },
     ],
   },
   {
     title: "Level 5: Master Calibration",
-    desc: "Three bots in the main sorting bay. Route every item to its matching storage box!",
+    desc: "Three bots in the main sorting bay. Route the Toy, Book, and Electronic Device to their boxes!",
     cols: 9,
     rows: 6,
     maxSteps: 26,
@@ -157,17 +159,17 @@ const LEVELS = [
     bots: [
       { id: "LF-01", x: 0, y: 0, dir: 0, color: "#0ea5e9" },
       { id: "LF-02", x: 8, y: 2, dir: 2, color: "#10b981" },
-      { id: "LF-03", x: 0, y: 5, dir: 0, color: "#8b5cf6" },
+      { id: "LF-03", x: 0, y: 5, dir: 0, color: "#6366f1" },
     ],
     items: [
-      { id: 1, x: 2, y: 0, type: "cyan" },
-      { id: 2, x: 6, y: 2, type: "emerald" },
-      { id: 3, x: 2, y: 5, type: "violet" },
+      { id: 1, x: 2, y: 0, type: "toy" },
+      { id: 2, x: 6, y: 2, type: "book" },
+      { id: 3, x: 2, y: 5, type: "device" },
     ],
     boxes: [
-      { x: 4, y: 0, type: "cyan" },
-      { x: 4, y: 2, type: "emerald" },
-      { x: 4, y: 5, type: "violet" },
+      { x: 4, y: 0, type: "toy" },
+      { x: 4, y: 2, type: "book" },
+      { x: 4, y: 5, type: "device" },
     ],
   },
 ];
@@ -617,19 +619,11 @@ function drawRoom() {
 
     // Glow
     ctx.beginPath();
-    ctx.arc(px, py, tileSize * 0.24, 0, Math.PI * 2);
+    ctx.arc(px, py, tileSize * 0.27, 0, Math.PI * 2);
     ctx.fillStyle = c.light;
     ctx.fill();
 
-    // Core shape
-    ctx.beginPath();
-    ctx.arc(px, py, tileSize * 0.16, 0, Math.PI * 2);
-    ctx.fillStyle = c.main;
-    ctx.fill();
-
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    drawItemIcon(ctx, item.type, px, py, tileSize * 0.34);
   });
 
   // Robotic Characters (with smooth movement & bobbing)
@@ -704,14 +698,7 @@ function drawRoom() {
 
     // Carried Item
     if (bot.carrying) {
-      const c = ITEM_COLORS[bot.carrying.type];
-      ctx.beginPath();
-      ctx.arc(0, -r * 1.35, 7, 0, Math.PI * 2);
-      ctx.fillStyle = c.main;
-      ctx.fill();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      drawItemIcon(ctx, bot.carrying.type, 0, -r * 1.4, 14);
     }
 
     ctx.restore();
@@ -740,6 +727,62 @@ function drawRoom() {
   }
 
   requestAnimationFrame(drawRoom);
+}
+
+function drawItemIcon(ctx, type, x, y, size) {
+  const c = ITEM_COLORS[type] || ITEM_COLORS.keys;
+  const s = size * 0.5;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = c.main;
+  ctx.strokeStyle = c.dark;
+  ctx.lineWidth = 1.8;
+
+  if (type === "book") {
+    roundRect(ctx, -s * 0.85, -s * 0.7, s * 1.7, s * 1.4, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-s * 0.45, -s * 0.4, s * 0.9, s * 0.25);
+  } else if (type === "keys") {
+    ctx.beginPath();
+    ctx.arc(-s * 0.45, 0, s * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-s * 0.05, -s * 0.14, s * 1.0, s * 0.28);
+    ctx.fillRect(s * 0.55, s * 0.14, s * 0.2, s * 0.28);
+    ctx.fillRect(s * 0.8, s * 0.14, s * 0.18, s * 0.22);
+  } else if (type === "bag") {
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.55, s * 0.4, Math.PI, 0);
+    ctx.stroke();
+    roundRect(ctx, -s * 0.8, -s * 0.5, s * 1.6, s * 1.25, 4);
+    ctx.fill();
+    ctx.stroke();
+  } else if (type === "phone") {
+    roundRect(ctx, -s * 0.55, -s * 0.9, s * 1.1, s * 1.8, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-s * 0.38, -s * 0.65, s * 0.76, s * 1.15);
+  } else if (type === "toy") {
+    roundRect(ctx, -s * 0.7, -s * 0.55, s * 1.4, s * 1.2, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-s * 0.28, -s * 0.05, s * 0.16, 0, Math.PI * 2);
+    ctx.arc(s * 0.28, -s * 0.05, s * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Electronic device
+    roundRect(ctx, -s * 0.85, -s * 0.6, s * 1.7, s * 1.2, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(-s * 0.5, -s * 0.25, s * 1.0, s * 0.5);
+  }
+  ctx.restore();
 }
 
 function roundRect(ctx, x, y, w, h, r) {
