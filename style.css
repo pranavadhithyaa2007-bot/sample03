@@ -700,6 +700,35 @@ canvas {
   background: var(--success);
 }
 
+.calibration-feedback {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.calibration-feedback.correct {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.calibration-feedback.partial {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.calibration-feedback.off {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
 .clue-scanner {
   background: var(--surface-alt);
   border: 1px solid var(--border);

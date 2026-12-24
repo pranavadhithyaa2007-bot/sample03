@@ -48,6 +48,7 @@ const freqValEl = document.getElementById("freq-val");
 const sensValEl = document.getElementById("sens-val");
 const signalFillEl = document.getElementById("signal-fill");
 const matchStatusEl = document.getElementById("match-status");
+const calibrationFeedbackEl = document.getElementById("calibration-feedback");
 
 function setSupervisorMsg(msg) {
   if (supervisorMsgEl) supervisorMsgEl.textContent = msg;
@@ -530,13 +531,33 @@ function updateDetectionTool() {
 
   const dist = Math.hypot(f - state.targetFreq, s - state.targetSens);
   const matchPct = Math.max(0, Math.min(100, Math.round(100 - dist * 1.15)));
+  const freqOk = Math.abs(f - state.targetFreq) <= 8;
+  const sensOk = Math.abs(s - state.targetSens) <= 8;
   const wasLocked = state.toolLocked;
-  state.toolLocked = Math.abs(f - state.targetFreq) <= 8 && Math.abs(s - state.targetSens) <= 8;
+  state.toolLocked = freqOk && sensOk;
 
   signalFillEl.style.width = `${state.toolLocked ? 100 : matchPct}%`;
   signalFillEl.classList.toggle("locked", state.toolLocked);
   matchStatusEl.classList.toggle("locked", state.toolLocked);
   matchStatusEl.textContent = state.toolLocked ? "LOCKED ✓" : `${matchPct}%`;
+
+  if (calibrationFeedbackEl) {
+    calibrationFeedbackEl.classList.remove("correct", "partial", "off");
+    if (state.toolLocked) {
+      calibrationFeedbackEl.classList.add("correct");
+      calibrationFeedbackEl.textContent = "Correct! Both Frequency and Sensitivity are locked onto the target.";
+    } else if (freqOk || sensOk) {
+      calibrationFeedbackEl.classList.add("partial");
+      const freqHint = freqOk ? "Frequency is correct" : f > state.targetFreq ? "Frequency is too high" : "Frequency is too low";
+      const sensHint = sensOk ? "Sensitivity is correct" : s > state.targetSens ? "Sensitivity is too high" : "Sensitivity is too low";
+      calibrationFeedbackEl.textContent = `Partially correct: ${freqHint}; ${sensHint}.`;
+    } else {
+      calibrationFeedbackEl.classList.add("off");
+      const freqHint = f > state.targetFreq ? "too high" : "too low";
+      const sensHint = s > state.targetSens ? "too high" : "too low";
+      calibrationFeedbackEl.textContent = `Incorrect: Frequency is ${freqHint}, Sensitivity is ${sensHint}.`;
+    }
+  }
 
   if (state.toolLocked && !wasLocked) {
     playTone(740, 0.1, "triangle", 0.08);
