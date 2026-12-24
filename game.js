@@ -6,6 +6,7 @@ const ctx = canvas.getContext("2d");
 const levelIndicator = document.getElementById("level-indicator");
 const sortedIndicator = document.getElementById("sorted-indicator");
 const stepsIndicator = document.getElementById("steps-indicator");
+const energyIndicator = document.getElementById("energy-indicator");
 const scoreIndicator = document.getElementById("score-indicator");
 const levelTitleEl = document.getElementById("level-title");
 const levelDescEl = document.getElementById("level-desc");
@@ -343,6 +344,8 @@ function loadLevel(idx) {
     toolLocked: idx === 0,
     isHard: Boolean(lvl.isHard),
     calibrationAttemptsLeft: lvl.maxCalibrationAttempts ?? Infinity,
+    energy: lvl.maxEnergy ?? lvl.maxSteps * 2,
+    maxEnergy: lvl.maxEnergy ?? lvl.maxSteps * 2,
   };
 
   selectedPadType = null;
@@ -364,6 +367,7 @@ function loadLevel(idx) {
 function resetSimulationOnly() {
   stopSimulation();
   state.steps = 0;
+  state.energy = state.maxEnergy;
   state.bots.forEach((b) => {
     b.x = b.startX;
     b.y = b.startY;
@@ -432,6 +436,7 @@ function updateUI() {
   const sortedCount = state.items.filter((i) => i.sorted).length;
   sortedIndicator.textContent = `${sortedCount} / ${state.items.length}`;
   stepsIndicator.textContent = `${state.steps} / ${state.maxSteps}`;
+  if (energyIndicator) energyIndicator.textContent = `${state.energy}/${state.maxEnergy}`;
   if (scoreIndicator) scoreIndicator.textContent = score;
 }
 
@@ -473,6 +478,7 @@ function renderPalette() {
 function stepSimulation() {
   if (!state.running) return;
   state.steps++;
+  state.energy = Math.max(0, state.energy - 1);
 
   // Move patrolling obstacles first
   state.movingObstacles.forEach((ob) => {
@@ -571,6 +577,14 @@ function stepSimulation() {
   // Check win/loss
   if (checkLevelCompletion()) return;
 
+  if (state.energy <= 0) {
+    stopSimulation();
+    playTone(180, 0.2, "sawtooth", 0.06);
+    setSupervisorMsg("Out of energy! Optimize your bot routes to conserve power.");
+    showOverlay("🔋", "Out of Energy", "You ran out of sorting bay energy. Reset and optimize your route.", false);
+    return;
+  }
+
   if (state.steps >= state.maxSteps) {
     stopSimulation();
     playTone(180, 0.2, "sawtooth", 0.06);
@@ -650,6 +664,7 @@ canvas.addEventListener("pointerup", (e) => {
           if (b.carrying === draggingItem) b.carrying = null;
         });
         box.count++;
+        state.energy = Math.max(0, state.energy - 2);
         addScore(100);
         state.effects.push({ x: box.x, y: box.y, color: ITEM_COLORS[box.type].main, life: 1 });
         setSupervisorMsg(`Manual sort! ${ITEM_COLORS[draggingItem.type].name} stored (${box.count}/${box.capacity}). (+100 pts)`);
