@@ -40,6 +40,11 @@ const instructionsBackBtn = document.getElementById("instructions-back-btn");
 const exitBackBtn = document.getElementById("exit-back-btn");
 const levelGrid = document.getElementById("level-grid");
 const backToMenuBtn = document.getElementById("back-to-menu-btn");
+const supervisorMsgEl = document.getElementById("supervisor-msg");
+
+function setSupervisorMsg(msg) {
+  if (supervisorMsgEl) supervisorMsgEl.textContent = msg;
+}
 
 // Directions: 0 = Right, 1 = Down, 2 = Left, 3 = Up
 const DIRS = [
@@ -221,8 +226,12 @@ function loadLevel(idx) {
       startX: b.x,
       startY: b.y,
       startDir: b.dir,
+      renderX: b.x,
+      renderY: b.y,
+      renderAngle: DIRS[b.dir].angle,
       carrying: null,
     })),
+    effects: [],
     items: lvl.items.map((it) => ({ ...it, collected: false, sorted: false })),
     boxes: lvl.boxes.map((bx) => ({ ...bx, count: 0 })),
     walls: new Set(lvl.walls.map(([x, y]) => `${x},${y}`)),
@@ -239,6 +248,7 @@ function loadLevel(idx) {
   }
 
   overlayBanner.classList.add("hidden");
+  setSupervisorMsg("Ready to calibrate! Rotate bots or place pads, then press Run.");
   updateUI();
   renderPalette();
 }
@@ -250,8 +260,13 @@ function resetSimulationOnly() {
     b.x = b.startX;
     b.y = b.startY;
     b.dir = b.startDir;
+    b.renderX = b.startX;
+    b.renderY = b.startY;
+    b.renderAngle = DIRS[b.startDir].angle;
     b.carrying = null;
   });
+  state.effects = [];
+  setSupervisorMsg("Positions reset. Ready when you are!");
   const lvl = LEVELS[currentLevelIdx];
   state.items = lvl.items.map((it) => ({ ...it, collected: false, sorted: false }));
   state.boxes = lvl.boxes.map((bx) => ({ ...bx, count: 0 }));
@@ -354,6 +369,8 @@ function stepSimulation() {
         if (item) {
           item.collected = true;
           bot.carrying = item;
+          state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[item.type].main, life: 1 });
+          setSupervisorMsg(`${bot.id} picked up the ${ITEM_COLORS[item.type].name}!`);
           playTone(660, 0.09, "triangle");
         }
       }
@@ -362,9 +379,12 @@ function stepSimulation() {
       if (bot.carrying) {
         const box = state.boxes.find((bx) => bx.x === bot.x && bx.y === bot.y && bx.type === bot.carrying.type);
         if (box) {
+          const itemName = ITEM_COLORS[bot.carrying.type].name;
           bot.carrying.sorted = true;
           bot.carrying = null;
           box.count++;
+          state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[box.type].main, life: 1 });
+          setSupervisorMsg(`Awesome! ${itemName} delivered to its storage box.`);
           playTone(880, 0.12, "triangle", 0.1);
         }
       }
@@ -378,6 +398,7 @@ function stepSimulation() {
   if (allSorted) {
     stopSimulation();
     playSuccessJingle();
+    setSupervisorMsg("All items sorted! Fantastic calibration!");
     showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
     return;
   }
@@ -385,6 +406,7 @@ function stepSimulation() {
   if (state.steps >= state.maxSteps) {
     stopSimulation();
     playTone(180, 0.2, "sawtooth", 0.06);
+    setSupervisorMsg("Out of steps! Let's adjust the bots or pads and try again.");
     showOverlay("⏱️", "Out of Steps", "Adjust bot directions or calibration pads and try again.", false);
   }
 }
@@ -456,6 +478,7 @@ runBtn.addEventListener("click", () => {
   state.running = true;
   runBtn.disabled = true;
   runBtn.textContent = "Running...";
+  setSupervisorMsg("Sorting in progress... Go, bots!");
   simTimer = setInterval(stepSimulation, 340);
 });
 
@@ -609,10 +632,20 @@ function drawRoom() {
     ctx.stroke();
   });
 
-  // Robotic Characters
+  // Robotic Characters (with smooth movement & bobbing)
   state.bots.forEach((bot) => {
-    const cx = offsetX + bot.x * tileSize + tileSize / 2;
-    const cy = offsetY + bot.y * tileSize + tileSize / 2;
+    bot.renderX += (bot.x - bot.renderX) * 0.22;
+    bot.renderY += (bot.y - bot.renderY) * 0.22;
+
+    const targetAngle = DIRS[bot.dir].angle;
+    let diff = targetAngle - bot.renderAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    bot.renderAngle += diff * 0.25;
+
+    const bob = Math.sin(animTick * 2.5 + bot.startX) * (state.running ? 2.5 : 1.2);
+    const cx = offsetX + bot.renderX * tileSize + tileSize / 2;
+    const cy = offsetY + bot.renderY * tileSize + tileSize / 2 + bob;
     const r = tileSize * 0.3;
 
     ctx.save();
@@ -658,9 +691,8 @@ function drawRoom() {
     ctx.fill();
 
     // Direction Arrow
-    const angle = DIRS[bot.dir].angle;
     ctx.save();
-    ctx.rotate(angle);
+    ctx.rotate(bot.renderAngle);
     ctx.fillStyle = bot.color;
     ctx.beginPath();
     ctx.moveTo(r + 9, 0);
@@ -684,6 +716,28 @@ function drawRoom() {
 
     ctx.restore();
   });
+
+  // Pop ring effects on pickup / deposit
+  if (state.effects) {
+    for (let i = state.effects.length - 1; i >= 0; i--) {
+      const ef = state.effects[i];
+      ef.life -= 0.04;
+      if (ef.life <= 0) {
+        state.effects.splice(i, 1);
+        continue;
+      }
+      const ex = offsetX + ef.x * tileSize + tileSize / 2;
+      const ey = offsetY + ef.y * tileSize + tileSize / 2;
+      const radius = tileSize * (0.25 + (1 - ef.life) * 0.45);
+      ctx.beginPath();
+      ctx.arc(ex, ey, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = ef.color;
+      ctx.globalAlpha = ef.life;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
 
   requestAnimationFrame(drawRoom);
 }

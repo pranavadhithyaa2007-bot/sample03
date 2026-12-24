@@ -286,6 +286,120 @@ body {
   font-weight: 700;
 }
 
+/* Friendly Supervisor Robot Bar */
+.supervisor-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #f8fafc 100%);
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.supervisor-avatar {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: supBob 2.6s ease-in-out infinite;
+}
+
+@keyframes supBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.sup-antenna {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 8px;
+  background: #64748b;
+  border-radius: 2px;
+}
+
+.sup-antenna::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -2.5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0ea5e9;
+  box-shadow: 0 0 8px rgba(14, 165, 233, 0.7);
+}
+
+.sup-head {
+  width: 40px;
+  height: 32px;
+  margin-top: 6px;
+  background: #ffffff;
+  border: 2.5px solid #0ea5e9;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-shadow: 0 4px 10px rgba(14, 165, 233, 0.15);
+}
+
+.sup-visor {
+  width: 28px;
+  height: 12px;
+  background: #0f172a;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 4px;
+}
+
+.sup-eye {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #38bdf8;
+  animation: supBlink 4s infinite;
+}
+
+@keyframes supBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+.sup-smile {
+  width: 10px;
+  height: 4px;
+  border-bottom: 2px solid #0ea5e9;
+  border-radius: 0 0 6px 6px;
+}
+
+.supervisor-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.supervisor-name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #0284c7;
+}
+
+.supervisor-msg {
+  font-size: 0.86rem;
+  color: var(--text);
+  font-weight: 500;
+}
+
 .level-desc {
   font-size: 0.86rem;
   color: var(--text-muted);
