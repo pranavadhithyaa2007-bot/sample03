@@ -252,6 +252,10 @@ let state = null;
 let selectedPadType = null;
 let simTimer = null;
 let animTick = 0;
+let draggingItem = null;
+let dragX = 0;
+let dragY = 0;
+let suppressNextClick = false;
 
 function loadLevel(idx) {
   stopSimulation();
@@ -275,7 +279,7 @@ function loadLevel(idx) {
       carrying: null,
     })),
     effects: [],
-    items: lvl.items.map((it) => ({ ...it, collected: false, sorted: false })),
+    items: lvl.items.map((it) => ({ ...it, collected: false, sorted: false, identified: false })),
     boxes: lvl.boxes.map((bx) => ({ ...bx, count: 0 })),
     walls: new Set(lvl.walls.map(([x, y]) => `${x},${y}`)),
     pads: {}, // "x,y" -> "left" | "right" | "uturn"
@@ -317,7 +321,7 @@ function resetSimulationOnly() {
   updateClueScanner(null, null);
   setSupervisorMsg("Positions reset. Ready when you are!");
   const lvl = LEVELS[currentLevelIdx];
-  state.items = lvl.items.map((it) => ({ ...it, collected: false, sorted: false }));
+  state.items = lvl.items.map((it) => ({ ...it, collected: false, sorted: false, identified: false }));
   state.boxes = lvl.boxes.map((bx) => ({ ...bx, count: 0 }));
   overlayBanner.classList.add("hidden");
   updateUI();
@@ -417,6 +421,7 @@ function stepSimulation() {
         const item = state.items.find((it) => !it.collected && it.x === bot.x && it.y === bot.y);
         if (item) {
           item.collected = true;
+          item.identified = true;
           bot.carrying = item;
           const scan = identifyObjectByClues(item.type);
           state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[item.type].main, life: 1 });
@@ -471,8 +476,88 @@ function showOverlay(icon, title, msg, isWin) {
   overlayBanner.classList.remove("hidden");
 }
 
+// Drag and Drop for Identified Objects
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    mx: (e.clientX - rect.left) * (canvas.width / rect.width),
+    my: (e.clientY - rect.top) * (canvas.height / rect.height),
+  };
+}
+
+function getGridMetrics() {
+  const tileSize = Math.min(canvas.width / state.cols, canvas.height / state.rows);
+  const offsetX = (canvas.width - tileSize * state.cols) / 2;
+  const offsetY = (canvas.height - tileSize * state.rows) / 2;
+  return { tileSize, offsetX, offsetY };
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!state) return;
+  const { mx, my } = getCanvasCoords(e);
+  const { tileSize, offsetX, offsetY } = getGridMetrics();
+  const gx = Math.floor((mx - offsetX) / tileSize);
+  const gy = Math.floor((my - offsetY) / tileSize);
+
+  // Allow dragging any un-sorted item that has been identified (or if detection tool is locked)
+  const item = state.items.find((it) => !it.sorted && (it.identified || state.toolLocked) && it.x === gx && it.y === gy);
+  if (item) {
+    draggingItem = item;
+    dragX = mx;
+    dragY = my;
+    suppressNextClick = true;
+    playTone(500, 0.05);
+  }
+});
+
+canvas.addEventListener("pointermove", (e) => {
+  if (!draggingItem) return;
+  const { mx, my } = getCanvasCoords(e);
+  dragX = mx;
+  dragY = my;
+});
+
+canvas.addEventListener("pointerup", (e) => {
+  if (!draggingItem) return;
+  const { mx, my } = getCanvasCoords(e);
+  const { tileSize, offsetX, offsetY } = getGridMetrics();
+  const gx = Math.floor((mx - offsetX) / tileSize);
+  const gy = Math.floor((my - offsetY) / tileSize);
+
+  const box = state.boxes.find((bx) => bx.x === gx && bx.y === gy);
+  if (box) {
+    if (box.type === draggingItem.type) {
+      draggingItem.sorted = true;
+      draggingItem.collected = true;
+      state.bots.forEach((b) => {
+        if (b.carrying === draggingItem) b.carrying = null;
+      });
+      box.count++;
+      state.effects.push({ x: box.x, y: box.y, color: ITEM_COLORS[box.type].main, life: 1 });
+      setSupervisorMsg(`Manual sort! ${ITEM_COLORS[draggingItem.type].name} placed in its storage box.`);
+      playTone(880, 0.12, "triangle", 0.1);
+      updateUI();
+
+      if (state.items.every((it) => it.sorted)) {
+        stopSimulation();
+        playSuccessJingle();
+        setSupervisorMsg("All items sorted! Fantastic calibration!");
+        showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
+      }
+    } else {
+      playTone(200, 0.12, "sawtooth", 0.06);
+      setSupervisorMsg("Wrong storage box! Match the object's colour and category.");
+    }
+  }
+  draggingItem = null;
+});
+
 // Canvas Interaction
 canvas.addEventListener("click", (e) => {
+  if (suppressNextClick) {
+    suppressNextClick = false;
+    return;
+  }
   if (state.running) return;
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
@@ -707,7 +792,7 @@ function drawRoom() {
 
   // Misplaced Objects
   state.items.forEach((item) => {
-    if (item.collected || item.sorted) return;
+    if (item.collected || item.sorted || item === draggingItem) return;
     const px = offsetX + item.x * tileSize + tileSize / 2;
     const py = offsetY + item.y * tileSize + tileSize / 2 + Math.sin(animTick * 2 + item.id) * 2.5;
     const c = ITEM_COLORS[item.type];
@@ -720,6 +805,16 @@ function drawRoom() {
 
     drawItemIcon(ctx, item.type, px, py, tileSize * 0.34);
   });
+
+  // Dragged Object
+  if (draggingItem && !draggingItem.sorted) {
+    const c = ITEM_COLORS[draggingItem.type];
+    ctx.beginPath();
+    ctx.arc(dragX, dragY, tileSize * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = c.light;
+    ctx.fill();
+    drawItemIcon(ctx, draggingItem.type, dragX, dragY, tileSize * 0.38);
+  }
 
   // Robotic Characters (with smooth movement & bobbing)
   state.bots.forEach((bot) => {
