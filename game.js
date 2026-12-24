@@ -7,6 +7,8 @@ const levelIndicator = document.getElementById("level-indicator");
 const sortedIndicator = document.getElementById("sorted-indicator");
 const stepsIndicator = document.getElementById("steps-indicator");
 const energyIndicator = document.getElementById("energy-indicator");
+const storageIndicator = document.getElementById("storage-indicator");
+const attemptsIndicator = document.getElementById("attempts-indicator");
 const scoreIndicator = document.getElementById("score-indicator");
 const levelTitleEl = document.getElementById("level-title");
 const levelDescEl = document.getElementById("level-desc");
@@ -437,6 +439,14 @@ function updateUI() {
   sortedIndicator.textContent = `${sortedCount} / ${state.items.length}`;
   stepsIndicator.textContent = `${state.steps} / ${state.maxSteps}`;
   if (energyIndicator) energyIndicator.textContent = `${state.energy}/${state.maxEnergy}`;
+  if (storageIndicator) {
+    const used = state.boxes.reduce((sum, b) => sum + b.count, 0);
+    const cap = state.boxes.reduce((sum, b) => sum + b.capacity, 0);
+    storageIndicator.textContent = `${used} / ${cap}`;
+  }
+  if (attemptsIndicator) {
+    attemptsIndicator.textContent = state.calibrationAttemptsLeft === Infinity ? "∞" : state.calibrationAttemptsLeft;
+  }
   if (scoreIndicator) scoreIndicator.textContent = score;
 }
 
@@ -758,6 +768,7 @@ function updateDetectionTool() {
 
   if (state.calibrationAttemptsLeft !== Infinity && !state.toolLocked) {
     state.calibrationAttemptsLeft = Math.max(0, state.calibrationAttemptsLeft - 1);
+    updateUI();
     if (state.calibrationAttemptsLeft === 0) {
       stopSimulation();
       playTone(180, 0.2, "sawtooth", 0.06);
