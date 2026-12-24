@@ -280,7 +280,7 @@ function loadLevel(idx) {
     })),
     effects: [],
     items: lvl.items.map((it) => ({ ...it, collected: false, sorted: false, identified: false })),
-    boxes: lvl.boxes.map((bx) => ({ ...bx, count: 0 })),
+    boxes: lvl.boxes.map((bx) => ({ ...bx, count: 0, capacity: bx.capacity ?? 1 })),
     walls: new Set(lvl.walls.map(([x, y]) => `${x},${y}`)),
     pads: {}, // "x,y" -> "left" | "right" | "uturn"
     padsRemaining: { ...lvl.padsAvailable },
@@ -322,7 +322,7 @@ function resetSimulationOnly() {
   setSupervisorMsg("Positions reset. Ready when you are!");
   const lvl = LEVELS[currentLevelIdx];
   state.items = lvl.items.map((it) => ({ ...it, collected: false, sorted: false, identified: false }));
-  state.boxes = lvl.boxes.map((bx) => ({ ...bx, count: 0 }));
+  state.boxes = lvl.boxes.map((bx) => ({ ...bx, count: 0, capacity: bx.capacity ?? 1 }));
   overlayBanner.classList.add("hidden");
   updateUI();
 }
@@ -435,13 +435,18 @@ function stepSimulation() {
       if (bot.carrying) {
         const box = state.boxes.find((bx) => bx.x === bot.x && bx.y === bot.y && bx.type === bot.carrying.type);
         if (box) {
-          const itemName = ITEM_COLORS[bot.carrying.type].name;
-          bot.carrying.sorted = true;
-          bot.carrying = null;
-          box.count++;
-          state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[box.type].main, life: 1 });
-          setSupervisorMsg(`Awesome! ${itemName} delivered to its storage box.`);
-          playTone(880, 0.12, "triangle", 0.1);
+          if (box.count >= box.capacity) {
+            playTone(200, 0.12, "sawtooth", 0.06);
+            setSupervisorMsg(`Storage box for ${ITEM_COLORS[box.type].name} is full (${box.count}/${box.capacity})!`);
+          } else {
+            const itemName = ITEM_COLORS[bot.carrying.type].name;
+            bot.carrying.sorted = true;
+            bot.carrying = null;
+            box.count++;
+            state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[box.type].main, life: 1 });
+            setSupervisorMsg(`Awesome! ${itemName} delivered (${box.count}/${box.capacity}).`);
+            playTone(880, 0.12, "triangle", 0.1);
+          }
         }
       }
     }
@@ -527,22 +532,27 @@ canvas.addEventListener("pointerup", (e) => {
   const box = state.boxes.find((bx) => bx.x === gx && bx.y === gy);
   if (box) {
     if (box.type === draggingItem.type) {
-      draggingItem.sorted = true;
-      draggingItem.collected = true;
-      state.bots.forEach((b) => {
-        if (b.carrying === draggingItem) b.carrying = null;
-      });
-      box.count++;
-      state.effects.push({ x: box.x, y: box.y, color: ITEM_COLORS[box.type].main, life: 1 });
-      setSupervisorMsg(`Manual sort! ${ITEM_COLORS[draggingItem.type].name} placed in its storage box.`);
-      playTone(880, 0.12, "triangle", 0.1);
-      updateUI();
+      if (box.count >= box.capacity) {
+        playTone(200, 0.12, "sawtooth", 0.06);
+        setSupervisorMsg(`Storage box is full (${box.count}/${box.capacity})! Cannot exceed capacity.`);
+      } else {
+        draggingItem.sorted = true;
+        draggingItem.collected = true;
+        state.bots.forEach((b) => {
+          if (b.carrying === draggingItem) b.carrying = null;
+        });
+        box.count++;
+        state.effects.push({ x: box.x, y: box.y, color: ITEM_COLORS[box.type].main, life: 1 });
+        setSupervisorMsg(`Manual sort! ${ITEM_COLORS[draggingItem.type].name} stored (${box.count}/${box.capacity}).`);
+        playTone(880, 0.12, "triangle", 0.1);
+        updateUI();
 
-      if (state.items.every((it) => it.sorted)) {
-        stopSimulation();
-        playSuccessJingle();
-        setSupervisorMsg("All items sorted! Fantastic calibration!");
-        showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
+        if (state.items.every((it) => it.sorted)) {
+          stopSimulation();
+          playSuccessJingle();
+          setSupervisorMsg("All items sorted! Fantastic calibration!");
+          showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
+        }
       }
     } else {
       playTone(200, 0.12, "sawtooth", 0.06);
@@ -784,10 +794,11 @@ function drawRoom() {
     ctx.fillRect(px + 12, py + 11, tileSize - 24, 6);
 
     ctx.fillStyle = c.dark;
-    ctx.font = `bold ${Math.floor(tileSize * 0.18)}px system-ui, sans-serif`;
+    ctx.font = `bold ${Math.floor(tileSize * 0.17)}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(box.count > 0 ? "✓ SORTED" : "BOX", px + tileSize / 2, py + tileSize * 0.62);
+    const isFull = box.count >= box.capacity;
+    ctx.fillText(isFull ? `FULL ${box.count}/${box.capacity}` : `BOX ${box.count}/${box.capacity}`, px + tileSize / 2, py + tileSize * 0.62);
   });
 
   // Misplaced Objects
