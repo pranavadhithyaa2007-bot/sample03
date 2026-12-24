@@ -115,17 +115,15 @@ const PAD_TYPES = {
 const LEVELS = [
   {
     title: "Level 1: First Shift",
-    desc: "Click the bot to aim it at the Holo-Key and Storage Box, then press Calibrate & Run.",
+    desc: "Simple sorting bay: click LF-01 to face right, then press Calibrate & Run!",
     cols: 9,
     rows: 6,
-    maxSteps: 14,
+    maxSteps: 20,
     padsAvailable: { left: 0, right: 0, uturn: 0 },
-    walls: [
-      [3, 1], [3, 2], [5, 3], [5, 4],
-    ],
+    walls: [],
     bots: [{ id: "LF-01", x: 1, y: 2, dir: 1, color: "#0ea5e9" }],
     items: [{ id: 1, x: 4, y: 2, type: "keys" }],
-    boxes: [{ x: 7, y: 2, type: "keys" }],
+    boxes: [{ x: 7, y: 2, type: "keys", capacity: 1 }],
   },
   {
     title: "Level 2: Corner Turn",
@@ -291,9 +289,9 @@ function loadLevel(idx) {
     walls: new Set(lvl.walls.map(([x, y]) => `${x},${y}`)),
     pads: {}, // "x,y" -> "left" | "right" | "uturn"
     padsRemaining: { ...lvl.padsAvailable },
-    targetFreq: 20 + ((idx * 23 + 17) % 65),
-    targetSens: 25 + ((idx * 31 + 13) % 60),
-    toolLocked: false,
+    targetFreq: idx === 0 ? 50 : 20 + ((idx * 23 + 17) % 65),
+    targetSens: idx === 0 ? 50 : 25 + ((idx * 31 + 13) % 60),
+    toolLocked: idx === 0,
   };
 
   selectedPadType = null;
@@ -640,8 +638,9 @@ function updateDetectionTool() {
 
   const dist = Math.hypot(f - state.targetFreq, s - state.targetSens);
   const matchPct = Math.max(0, Math.min(100, Math.round(100 - dist * 1.15)));
-  const freqOk = Math.abs(f - state.targetFreq) <= 8;
-  const sensOk = Math.abs(s - state.targetSens) <= 8;
+  const tol = currentLevelIdx === 0 ? 15 : 8;
+  const freqOk = Math.abs(f - state.targetFreq) <= tol;
+  const sensOk = Math.abs(s - state.targetSens) <= tol;
   const wasLocked = state.toolLocked;
   state.toolLocked = freqOk && sensOk;
 
@@ -671,7 +670,7 @@ function updateDetectionTool() {
   if (state.toolLocked && !wasLocked) {
     playTone(740, 0.1, "triangle", 0.08);
     setSupervisorMsg("Detection Tool locked onto hidden target! Ready to run.");
-  } else if (wasLocked && !state.toolLocked) {
+  } else if (wasLocked && !state.toolLocked && currentLevelIdx > 0) {
     addScore(-10);
     setSupervisorMsg("Unnecessary calibration adjustment! Tool unlocked. (-10 pts)");
   }
