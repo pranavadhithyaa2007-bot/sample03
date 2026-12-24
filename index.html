@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calibrate Lost-and-Found Bots</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge">LF-09</div>
+        <div>
+          <h1>Calibrate Lost-and-Found Bots</h1>
+          <p class="subtitle">Futuristic Sorting Room Puzzle</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">LEVEL</span>
+          <span id="level-indicator" class="stat-value">1 / 5</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SORTED</span>
+          <span id="sorted-indicator" class="stat-value">0 / 1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">STEPS</span>
+          <span id="steps-indicator" class="stat-value">0</span>
+        </div>
+        <button id="sound-toggle" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-card">
+        <div class="stage-header">
+          <div>
+            <h2 id="level-title">Level 1: First Shift</h2>
+            <p id="level-desc" class="level-desc">Click a bot to rotate its starting direction, then press Run.</p>
+          </div>
+          <div class="level-nav">
+            <button id="prev-level-btn" class="btn btn-ghost" title="Previous Level">◀</button>
+            <button id="next-level-btn" class="btn btn-ghost" title="Next Level">▶</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game-canvas" width="720" height="480"></canvas>
+          <div id="overlay-banner" class="overlay-banner hidden">
+            <div class="overlay-card">
+              <div id="overlay-icon" class="overlay-icon">✨</div>
+              <h3 id="overlay-title">Calibration Complete!</h3>
+              <p id="overlay-msg">All misplaced items sorted into storage boxes.</p>
+              <div class="overlay-actions">
+                <button id="overlay-retry-btn" class="btn btn-secondary">Replay</button>
+                <button id="overlay-next-btn" class="btn btn-primary">Next Level</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="control-panel">
+        <div class="panel-section">
+          <h3>Calibration Tools</h3>
+          <p class="hint-text">Select a pad below, then click an empty floor tile to place it. Click a placed pad to remove it.</p>
+          <div id="palette" class="palette">
+            <!-- Populated by game.js -->
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h3>Simulation</h3>
+          <div class="sim-controls">
+            <button id="run-btn" class="btn btn-primary btn-lg">▶ Calibrate &amp; Run</button>
+            <button id="reset-btn" class="btn btn-secondary">↺ Reset</button>
+            <button id="clear-pads-btn" class="btn btn-ghost">Clear Pads</button>
+          </div>
+        </div>
+
+        <div class="panel-section legend">
+          <h3>Sorting Guide</h3>
+          <ul>
+            <li><span class="dot dot-bot"></span> <strong>Bot:</strong> Click to rotate 90°</li>
+            <li><span class="dot dot-item"></span> <strong>Misplaced Object:</strong> Picked up on contact</li>
+            <li><span class="dot dot-box"></span> <strong>Storage Box:</strong> Matches item color</li>
+            <li><span class="dot dot-pad"></span> <strong>Turn Pad:</strong> Redirects bots mid-run</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

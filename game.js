@@ -1,0 +1,686 @@
+// Calibrate Lost-and-Found Bots — 2D Puzzle Game
+
+const canvas = document.getElementById("game-canvas");
+const ctx = canvas.getContext("2d");
+
+const levelIndicator = document.getElementById("level-indicator");
+const sortedIndicator = document.getElementById("sorted-indicator");
+const stepsIndicator = document.getElementById("steps-indicator");
+const levelTitleEl = document.getElementById("level-title");
+const levelDescEl = document.getElementById("level-desc");
+const paletteEl = document.getElementById("palette");
+
+const runBtn = document.getElementById("run-btn");
+const resetBtn = document.getElementById("reset-btn");
+const clearPadsBtn = document.getElementById("clear-pads-btn");
+const prevLevelBtn = document.getElementById("prev-level-btn");
+const nextLevelBtn = document.getElementById("next-level-btn");
+const soundToggleBtn = document.getElementById("sound-toggle");
+
+const overlayBanner = document.getElementById("overlay-banner");
+const overlayIcon = document.getElementById("overlay-icon");
+const overlayTitle = document.getElementById("overlay-title");
+const overlayMsg = document.getElementById("overlay-msg");
+const overlayRetryBtn = document.getElementById("overlay-retry-btn");
+const overlayNextBtn = document.getElementById("overlay-next-btn");
+
+// Directions: 0 = Right, 1 = Down, 2 = Left, 3 = Up
+const DIRS = [
+  { dx: 1, dy: 0, angle: 0, label: "→" },
+  { dx: 0, dy: 1, angle: Math.PI / 2, label: "↓" },
+  { dx: -1, dy: 0, angle: Math.PI, label: "←" },
+  { dx: 0, dy: -1, angle: -Math.PI / 2, label: "↑" },
+];
+
+const ITEM_COLORS = {
+  cyan: { main: "#0ea5e9", light: "#e0f2fe", dark: "#0369a1", name: "Holo-Key" },
+  amber: { main: "#f59e0b", light: "#fef3c7", dark: "#b45309", name: "Quantum Watch" },
+  emerald: { main: "#10b981", light: "#d1fae5", dark: "#047857", name: "Astro-Mug" },
+  violet: { main: "#8b5cf6", light: "#ede9fe", dark: "#5b21b6", name: "Data-Core" },
+};
+
+const PAD_TYPES = {
+  left: { id: "left", name: "Turn Left", symbol: "↺", color: "#8b5cf6" },
+  right: { id: "right", name: "Turn Right", symbol: "↻", color: "#0ea5e9" },
+  uturn: { id: "uturn", name: "U-Turn", symbol: "⇄", color: "#f59e0b" },
+};
+
+// 5 Handcrafted Levels (Grid 9x6)
+const LEVELS = [
+  {
+    title: "Level 1: First Shift",
+    desc: "Click the bot to aim it at the Holo-Key and Storage Box, then press Calibrate & Run.",
+    cols: 9,
+    rows: 6,
+    maxSteps: 14,
+    padsAvailable: { left: 0, right: 0, uturn: 0 },
+    walls: [
+      [3, 1], [3, 2], [5, 3], [5, 4],
+    ],
+    bots: [{ id: "LF-01", x: 1, y: 2, dir: 1, color: "#0ea5e9" }],
+    items: [{ id: 1, x: 4, y: 2, type: "cyan" }],
+    boxes: [{ x: 7, y: 2, type: "cyan" }],
+  },
+  {
+    title: "Level 2: Corner Turn",
+    desc: "Place a Turn Right (↻) pad on the floor to guide LF-01 around the sorting pillar.",
+    cols: 9,
+    rows: 6,
+    maxSteps: 18,
+    padsAvailable: { left: 0, right: 1, uturn: 0 },
+    walls: [
+      [4, 1], [4, 2], [4, 3],
+    ],
+    bots: [{ id: "LF-01", x: 1, y: 1, dir: 0, color: "#0ea5e9" }],
+    items: [{ id: 1, x: 3, y: 1, type: "amber" }],
+    boxes: [{ x: 3, y: 4, type: "amber" }],
+  },
+  {
+    title: "Level 3: Dual Sorting",
+    desc: "Two bots, two misplaced items. Calibrate both bots and use Turn Pads to sort them.",
+    cols: 9,
+    rows: 6,
+    maxSteps: 20,
+    padsAvailable: { left: 1, right: 1, uturn: 0 },
+    walls: [
+      [4, 0], [4, 1], [4, 4], [4, 5],
+    ],
+    bots: [
+      { id: "LF-01", x: 1, y: 1, dir: 0, color: "#0ea5e9" },
+      { id: "LF-02", x: 7, y: 4, dir: 2, color: "#10b981" },
+    ],
+    items: [
+      { id: 1, x: 2, y: 1, type: "cyan" },
+      { id: 2, x: 6, y: 4, type: "emerald" },
+    ],
+    boxes: [
+      { x: 2, y: 4, type: "cyan" },
+      { x: 6, y: 1, type: "emerald" },
+    ],
+  },
+  {
+    title: "Level 4: Cross-Traffic",
+    desc: "Use a U-Turn pad or Turn Pads to bounce back after grabbing the Quantum Watch.",
+    cols: 9,
+    rows: 6,
+    maxSteps: 22,
+    padsAvailable: { left: 1, right: 1, uturn: 1 },
+    walls: [
+      [2, 2], [3, 2], [5, 2], [6, 2],
+      [2, 4], [6, 4],
+    ],
+    bots: [
+      { id: "LF-01", x: 1, y: 1, dir: 0, color: "#0ea5e9" },
+      { id: "LF-02", x: 7, y: 5, dir: 2, color: "#f59e0b" },
+    ],
+    items: [
+      { id: 1, x: 4, y: 1, type: "amber" },
+      { id: 2, x: 4, y: 5, type: "violet" },
+    ],
+    boxes: [
+      { x: 1, y: 1, type: "amber" },
+      { x: 4, y: 3, type: "violet" },
+    ],
+  },
+  {
+    title: "Level 5: Master Calibration",
+    desc: "Three bots in the main sorting bay. Route every item to its matching storage box!",
+    cols: 9,
+    rows: 6,
+    maxSteps: 26,
+    padsAvailable: { left: 2, right: 2, uturn: 1 },
+    walls: [
+      [3, 1], [5, 1], [3, 4], [5, 4],
+    ],
+    bots: [
+      { id: "LF-01", x: 0, y: 0, dir: 0, color: "#0ea5e9" },
+      { id: "LF-02", x: 8, y: 2, dir: 2, color: "#10b981" },
+      { id: "LF-03", x: 0, y: 5, dir: 0, color: "#8b5cf6" },
+    ],
+    items: [
+      { id: 1, x: 2, y: 0, type: "cyan" },
+      { id: 2, x: 6, y: 2, type: "emerald" },
+      { id: 3, x: 2, y: 5, type: "violet" },
+    ],
+    boxes: [
+      { x: 4, y: 0, type: "cyan" },
+      { x: 4, y: 2, type: "emerald" },
+      { x: 4, y: 5, type: "violet" },
+    ],
+  },
+];
+
+// Audio Synthesizer
+let audioCtx = null;
+let soundEnabled = true;
+
+function playTone(freq, duration = 0.08, type = "sine", vol = 0.08) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {
+    // Ignore audio errors if blocked
+  }
+}
+
+function playSuccessJingle() {
+  playTone(523.25, 0.1, "triangle", 0.09);
+  setTimeout(() => playTone(659.25, 0.1, "triangle", 0.09), 90);
+  setTimeout(() => playTone(783.99, 0.18, "triangle", 0.1), 180);
+}
+
+// Game State
+let currentLevelIdx = 0;
+let state = null;
+let selectedPadType = null;
+let simTimer = null;
+let animTick = 0;
+
+function loadLevel(idx) {
+  stopSimulation();
+  currentLevelIdx = (idx + LEVELS.length) % LEVELS.length;
+  const lvl = LEVELS[currentLevelIdx];
+
+  state = {
+    cols: lvl.cols,
+    rows: lvl.rows,
+    maxSteps: lvl.maxSteps,
+    steps: 0,
+    running: false,
+    bots: lvl.bots.map((b) => ({
+      ...b,
+      startX: b.x,
+      startY: b.y,
+      startDir: b.dir,
+      carrying: null,
+    })),
+    items: lvl.items.map((it) => ({ ...it, collected: false, sorted: false })),
+    boxes: lvl.boxes.map((bx) => ({ ...bx, count: 0 })),
+    walls: new Set(lvl.walls.map(([x, y]) => `${x},${y}`)),
+    pads: {}, // "x,y" -> "left" | "right" | "uturn"
+    padsRemaining: { ...lvl.padsAvailable },
+  };
+
+  selectedPadType = null;
+  for (const key of Object.keys(state.padsRemaining)) {
+    if (state.padsRemaining[key] > 0) {
+      selectedPadType = key;
+      break;
+    }
+  }
+
+  overlayBanner.classList.add("hidden");
+  updateUI();
+  renderPalette();
+}
+
+function resetSimulationOnly() {
+  stopSimulation();
+  state.steps = 0;
+  state.bots.forEach((b) => {
+    b.x = b.startX;
+    b.y = b.startY;
+    b.dir = b.startDir;
+    b.carrying = null;
+  });
+  const lvl = LEVELS[currentLevelIdx];
+  state.items = lvl.items.map((it) => ({ ...it, collected: false, sorted: false }));
+  state.boxes = lvl.boxes.map((bx) => ({ ...bx, count: 0 }));
+  overlayBanner.classList.add("hidden");
+  updateUI();
+}
+
+function stopSimulation() {
+  if (simTimer) {
+    clearInterval(simTimer);
+    simTimer = null;
+  }
+  if (state) state.running = false;
+  runBtn.disabled = false;
+  runBtn.textContent = "▶ Calibrate & Run";
+}
+
+function updateUI() {
+  const lvl = LEVELS[currentLevelIdx];
+  levelIndicator.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
+  levelTitleEl.textContent = lvl.title;
+  levelDescEl.textContent = lvl.desc;
+
+  const sortedCount = state.items.filter((i) => i.sorted).length;
+  sortedIndicator.textContent = `${sortedCount} / ${state.items.length}`;
+  stepsIndicator.textContent = `${state.steps} / ${state.maxSteps}`;
+}
+
+function renderPalette() {
+  paletteEl.innerHTML = "";
+  const keys = Object.keys(PAD_TYPES);
+  let hasAny = false;
+
+  keys.forEach((key) => {
+    const pad = PAD_TYPES[key];
+    const count = state.padsRemaining[key] || 0;
+    if (LEVELS[currentLevelIdx].padsAvailable[key] === 0) return;
+    hasAny = true;
+
+    const btn = document.createElement("button");
+    btn.className = "pad-option" + (selectedPadType === key ? " selected" : "") + (count === 0 ? " disabled" : "");
+    btn.innerHTML = `
+      <span class="pad-info">
+        <span class="pad-badge" style="background:${pad.color}">${pad.symbol}</span>
+        <span>${pad.name}</span>
+      </span>
+      <span class="pad-count">×${count}</span>
+    `;
+    btn.addEventListener("click", () => {
+      if (state.running) return;
+      selectedPadType = key;
+      renderPalette();
+      playTone(440, 0.05);
+    });
+    paletteEl.appendChild(btn);
+  });
+
+  if (!hasAny) {
+    paletteEl.innerHTML = `<p class="hint-text">No calibration pads needed for this level — just click the bot to rotate it!</p>`;
+  }
+}
+
+// Simulation Step
+function stepSimulation() {
+  if (!state.running) return;
+  state.steps++;
+
+  state.bots.forEach((bot) => {
+    const d = DIRS[bot.dir];
+    const nx = bot.x + d.dx;
+    const ny = bot.y + d.dy;
+
+    const outOfBounds = nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows;
+    const hitWall = state.walls.has(`${nx},${ny}`);
+
+    if (outOfBounds || hitWall) {
+      // Bounce / turn right on wall
+      bot.dir = (bot.dir + 1) % 4;
+      playTone(220, 0.06, "square", 0.04);
+    } else {
+      bot.x = nx;
+      bot.y = ny;
+
+      // Check pad
+      const padType = state.pads[`${bot.x},${bot.y}`];
+      if (padType === "left") {
+        bot.dir = (bot.dir + 3) % 4;
+        playTone(520, 0.06);
+      } else if (padType === "right") {
+        bot.dir = (bot.dir + 1) % 4;
+        playTone(580, 0.06);
+      } else if (padType === "uturn") {
+        bot.dir = (bot.dir + 2) % 4;
+        playTone(480, 0.07);
+      }
+
+      // Check item pickup
+      if (!bot.carrying) {
+        const item = state.items.find((it) => !it.collected && it.x === bot.x && it.y === bot.y);
+        if (item) {
+          item.collected = true;
+          bot.carrying = item;
+          playTone(660, 0.09, "triangle");
+        }
+      }
+
+      // Check storage box deposit
+      if (bot.carrying) {
+        const box = state.boxes.find((bx) => bx.x === bot.x && bx.y === bot.y && bx.type === bot.carrying.type);
+        if (box) {
+          bot.carrying.sorted = true;
+          bot.carrying = null;
+          box.count++;
+          playTone(880, 0.12, "triangle", 0.1);
+        }
+      }
+    }
+  });
+
+  updateUI();
+
+  // Check win/loss
+  const allSorted = state.items.every((it) => it.sorted);
+  if (allSorted) {
+    stopSimulation();
+    playSuccessJingle();
+    showOverlay("✨", "Calibration Complete!", `Sorted all items in ${state.steps} steps.`, true);
+    return;
+  }
+
+  if (state.steps >= state.maxSteps) {
+    stopSimulation();
+    playTone(180, 0.2, "sawtooth", 0.06);
+    showOverlay("⏱️", "Out of Steps", "Adjust bot directions or calibration pads and try again.", false);
+  }
+}
+
+function showOverlay(icon, title, msg, isWin) {
+  overlayIcon.textContent = icon;
+  overlayTitle.textContent = title;
+  overlayMsg.textContent = msg;
+  overlayNextBtn.style.display = isWin ? "inline-block" : "none";
+  overlayNextBtn.textContent = currentLevelIdx === LEVELS.length - 1 ? "Play Again" : "Next Level";
+  overlayBanner.classList.remove("hidden");
+}
+
+// Canvas Interaction
+canvas.addEventListener("click", (e) => {
+  if (state.running) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const tileSize = Math.min(canvas.width / state.cols, canvas.height / state.rows);
+  const offsetX = (canvas.width - tileSize * state.cols) / 2;
+  const offsetY = (canvas.height - tileSize * state.rows) / 2;
+
+  const gx = Math.floor((mx - offsetX) / tileSize);
+  const gy = Math.floor((my - offsetY) / tileSize);
+
+  if (gx < 0 || gx >= state.cols || gy < 0 || gy >= state.rows) return;
+
+  // 1. Check if clicked on a bot -> rotate bot
+  const bot = state.bots.find((b) => b.x === gx && b.y === gy);
+  if (bot) {
+    bot.dir = (bot.dir + 1) % 4;
+    bot.startDir = bot.dir;
+    playTone(400 + bot.dir * 60, 0.06);
+    return;
+  }
+
+  // 2. Check if wall
+  const key = `${gx},${gy}`;
+  if (state.walls.has(key)) return;
+
+  // 3. Remove existing pad if clicked
+  if (state.pads[key]) {
+    const removed = state.pads[key];
+    delete state.pads[key];
+    state.padsRemaining[removed]++;
+    selectedPadType = removed;
+    renderPalette();
+    playTone(300, 0.05);
+    return;
+  }
+
+  // 4. Place selected pad
+  if (selectedPadType && state.padsRemaining[selectedPadType] > 0) {
+    state.pads[key] = selectedPadType;
+    state.padsRemaining[selectedPadType]--;
+    renderPalette();
+    playTone(540, 0.06);
+  }
+});
+
+// Controls
+runBtn.addEventListener("click", () => {
+  if (state.running) return;
+  resetSimulationOnly();
+  state.running = true;
+  runBtn.disabled = true;
+  runBtn.textContent = "Running...";
+  simTimer = setInterval(stepSimulation, 340);
+});
+
+resetBtn.addEventListener("click", () => {
+  resetSimulationOnly();
+  playTone(320, 0.05);
+});
+
+clearPadsBtn.addEventListener("click", () => {
+  if (state.running) return;
+  Object.keys(state.pads).forEach((k) => {
+    const t = state.pads[k];
+    state.padsRemaining[t]++;
+    delete state.pads[k];
+  });
+  renderPalette();
+  playTone(280, 0.05);
+});
+
+prevLevelBtn.addEventListener("click", () => loadLevel(currentLevelIdx - 1));
+nextLevelBtn.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+
+overlayRetryBtn.addEventListener("click", () => resetSimulationOnly());
+overlayNextBtn.addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+
+soundToggleBtn.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
+});
+
+// 2D Rendering
+function drawRoom() {
+  animTick += 0.05;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Clean futuristic lab background
+  ctx.fillStyle = "#f4f8fc";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const tileSize = Math.min(canvas.width / state.cols, canvas.height / state.rows);
+  const offsetX = (canvas.width - tileSize * state.cols) / 2;
+  const offsetY = (canvas.height - tileSize * state.rows) / 2;
+
+  // Floor tiles
+  for (let y = 0; y < state.rows; y++) {
+    for (let x = 0; x < state.cols; x++) {
+      const px = offsetX + x * tileSize;
+      const py = offsetY + y * tileSize;
+
+      ctx.fillStyle = (x + y) % 2 === 0 ? "#ffffff" : "#f7fafd";
+      ctx.fillRect(px + 1, py + 1, tileSize - 2, tileSize - 2);
+
+      ctx.strokeStyle = "#e2ebf4";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+
+      // Subtle corner tech dot
+      ctx.fillStyle = "#dbe6f2";
+      ctx.fillRect(px + 4, py + 4, 2, 2);
+    }
+  }
+
+  // Walls / Sorting Pillars
+  state.walls.forEach((key) => {
+    const [wx, wy] = key.split(",").map(Number);
+    const px = offsetX + wx * tileSize;
+    const py = offsetY + wy * tileSize;
+    const pad = 6;
+
+    ctx.fillStyle = "#cbd5e1";
+    roundRect(ctx, px + pad, py + pad, tileSize - pad * 2, tileSize - pad * 2, 10);
+    ctx.fill();
+
+    ctx.fillStyle = "#94a3b8";
+    roundRect(ctx, px + pad + 4, py + pad + 4, tileSize - (pad + 4) * 2, tileSize - (pad + 4) * 2, 6);
+    ctx.fill();
+
+    // Tech stripe
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(px + tileSize * 0.3, py + tileSize * 0.46, tileSize * 0.4, 4);
+  });
+
+  // Calibration Pads
+  Object.entries(state.pads).forEach(([key, type]) => {
+    const [pxGrid, pyGrid] = key.split(",").map(Number);
+    const px = offsetX + pxGrid * tileSize;
+    const py = offsetY + pyGrid * tileSize;
+    const padInfo = PAD_TYPES[type];
+
+    ctx.fillStyle = padInfo.color + "22";
+    roundRect(ctx, px + 8, py + 8, tileSize - 16, tileSize - 16, 10);
+    ctx.fill();
+
+    ctx.strokeStyle = padInfo.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = padInfo.color;
+    ctx.font = `bold ${Math.floor(tileSize * 0.42)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(padInfo.symbol, px + tileSize / 2, py + tileSize / 2 + 1);
+  });
+
+  // Storage Boxes
+  state.boxes.forEach((box) => {
+    const px = offsetX + box.x * tileSize;
+    const py = offsetY + box.y * tileSize;
+    const c = ITEM_COLORS[box.type];
+
+    ctx.fillStyle = c.light;
+    roundRect(ctx, px + 7, py + 7, tileSize - 14, tileSize - 14, 10);
+    ctx.fill();
+
+    ctx.strokeStyle = c.main;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Box lid / label
+    ctx.fillStyle = c.main;
+    ctx.fillRect(px + 12, py + 11, tileSize - 24, 6);
+
+    ctx.fillStyle = c.dark;
+    ctx.font = `bold ${Math.floor(tileSize * 0.18)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(box.count > 0 ? "✓ SORTED" : "BOX", px + tileSize / 2, py + tileSize * 0.62);
+  });
+
+  // Misplaced Objects
+  state.items.forEach((item) => {
+    if (item.collected || item.sorted) return;
+    const px = offsetX + item.x * tileSize + tileSize / 2;
+    const py = offsetY + item.y * tileSize + tileSize / 2 + Math.sin(animTick * 2 + item.id) * 2.5;
+    const c = ITEM_COLORS[item.type];
+
+    // Glow
+    ctx.beginPath();
+    ctx.arc(px, py, tileSize * 0.24, 0, Math.PI * 2);
+    ctx.fillStyle = c.light;
+    ctx.fill();
+
+    // Core shape
+    ctx.beginPath();
+    ctx.arc(px, py, tileSize * 0.16, 0, Math.PI * 2);
+    ctx.fillStyle = c.main;
+    ctx.fill();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Robotic Characters
+  state.bots.forEach((bot) => {
+    const cx = offsetX + bot.x * tileSize + tileSize / 2;
+    const cy = offsetY + bot.y * tileSize + tileSize / 2;
+    const r = tileSize * 0.3;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Shadow
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.85, r * 0.75, r * 0.25, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.12)";
+    ctx.fill();
+
+    // Antenna
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.8);
+    ctx.lineTo(0, -r * 1.15);
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, -r * 1.2, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = bot.color;
+    ctx.fill();
+
+    // Bot Body
+    ctx.fillStyle = "#ffffff";
+    roundRect(ctx, -r, -r * 0.8, r * 2, r * 1.6, 10);
+    ctx.fill();
+    ctx.strokeStyle = bot.color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Visor
+    ctx.fillStyle = "#0f172a";
+    roundRect(ctx, -r * 0.65, -r * 0.45, r * 1.3, r * 0.65, 6);
+    ctx.fill();
+
+    // Glowing Eyes
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(-r * 0.26, -r * 0.12, 3, 0, Math.PI * 2);
+    ctx.arc(r * 0.26, -r * 0.12, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Direction Arrow
+    const angle = DIRS[bot.dir].angle;
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillStyle = bot.color;
+    ctx.beginPath();
+    ctx.moveTo(r + 9, 0);
+    ctx.lineTo(r + 1, -5);
+    ctx.lineTo(r + 1, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Carried Item
+    if (bot.carrying) {
+      const c = ITEM_COLORS[bot.carrying.type];
+      ctx.beginPath();
+      ctx.arc(0, -r * 1.35, 7, 0, Math.PI * 2);
+      ctx.fillStyle = c.main;
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  });
+
+  requestAnimationFrame(drawRoom);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Start
+loadLevel(0);
+requestAnimationFrame(drawRoom);
