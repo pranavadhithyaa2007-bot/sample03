@@ -151,6 +151,29 @@
         </div>
 
         <div class="panel-section">
+          <h3>Detection Tool</h3>
+          <div class="calibration-tool">
+            <div class="slider-row">
+              <label for="freq-slider">Frequency <span id="freq-val">50</span></label>
+              <input id="freq-slider" type="range" min="0" max="100" value="50" />
+            </div>
+            <div class="slider-row">
+              <label for="sens-slider">Sensitivity <span id="sens-val">50</span></label>
+              <input id="sens-slider" type="range" min="0" max="100" value="50" />
+            </div>
+            <div class="signal-meter-wrap">
+              <div class="signal-meter-header">
+                <span>Target Match</span>
+                <span id="match-status" class="match-status">Tuning...</span>
+              </div>
+              <div class="signal-bar">
+                <div id="signal-fill" class="signal-fill" style="width: 50%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section">
           <h3>Clue Scanner</h3>
           <div id="clue-scanner" class="clue-scanner">
             <p class="hint-text">Bots identify objects using partial clues (colour, shape, size, category) on pickup.</p>

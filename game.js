@@ -42,6 +42,12 @@ const levelGrid = document.getElementById("level-grid");
 const backToMenuBtn = document.getElementById("back-to-menu-btn");
 const supervisorMsgEl = document.getElementById("supervisor-msg");
 const clueScannerEl = document.getElementById("clue-scanner");
+const freqSlider = document.getElementById("freq-slider");
+const sensSlider = document.getElementById("sens-slider");
+const freqValEl = document.getElementById("freq-val");
+const sensValEl = document.getElementById("sens-val");
+const signalFillEl = document.getElementById("signal-fill");
+const matchStatusEl = document.getElementById("match-status");
 
 function setSupervisorMsg(msg) {
   if (supervisorMsgEl) supervisorMsgEl.textContent = msg;
@@ -273,6 +279,9 @@ function loadLevel(idx) {
     walls: new Set(lvl.walls.map(([x, y]) => `${x},${y}`)),
     pads: {}, // "x,y" -> "left" | "right" | "uturn"
     padsRemaining: { ...lvl.padsAvailable },
+    targetFreq: 20 + ((idx * 23 + 17) % 65),
+    targetSens: 25 + ((idx * 31 + 13) % 60),
+    toolLocked: false,
   };
 
   selectedPadType = null;
@@ -284,8 +293,9 @@ function loadLevel(idx) {
   }
 
   overlayBanner.classList.add("hidden");
-  setSupervisorMsg("Ready to calibrate! Rotate bots or place pads, then press Run.");
+  setSupervisorMsg("Ready to calibrate! Tune the Detection Tool and press Run.");
   updateClueScanner(null, null);
+  updateDetectionTool();
   updateUI();
   renderPalette();
 }
@@ -510,6 +520,32 @@ canvas.addEventListener("click", (e) => {
     playTone(540, 0.06);
   }
 });
+
+function updateDetectionTool() {
+  if (!state || !freqSlider || !sensSlider) return;
+  const f = Number(freqSlider.value);
+  const s = Number(sensSlider.value);
+  freqValEl.textContent = f;
+  sensValEl.textContent = s;
+
+  const dist = Math.hypot(f - state.targetFreq, s - state.targetSens);
+  const matchPct = Math.max(0, Math.min(100, Math.round(100 - dist * 1.15)));
+  const wasLocked = state.toolLocked;
+  state.toolLocked = Math.abs(f - state.targetFreq) <= 8 && Math.abs(s - state.targetSens) <= 8;
+
+  signalFillEl.style.width = `${state.toolLocked ? 100 : matchPct}%`;
+  signalFillEl.classList.toggle("locked", state.toolLocked);
+  matchStatusEl.classList.toggle("locked", state.toolLocked);
+  matchStatusEl.textContent = state.toolLocked ? "LOCKED ✓" : `${matchPct}%`;
+
+  if (state.toolLocked && !wasLocked) {
+    playTone(740, 0.1, "triangle", 0.08);
+    setSupervisorMsg("Detection Tool locked onto hidden target! Ready to run.");
+  }
+}
+
+freqSlider.addEventListener("input", updateDetectionTool);
+sensSlider.addEventListener("input", updateDetectionTool);
 
 // Controls
 runBtn.addEventListener("click", () => {
