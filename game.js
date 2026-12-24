@@ -6,6 +6,7 @@ const ctx = canvas.getContext("2d");
 const levelIndicator = document.getElementById("level-indicator");
 const sortedIndicator = document.getElementById("sorted-indicator");
 const stepsIndicator = document.getElementById("steps-indicator");
+const scoreIndicator = document.getElementById("score-indicator");
 const levelTitleEl = document.getElementById("level-title");
 const levelDescEl = document.getElementById("level-desc");
 const paletteEl = document.getElementById("palette");
@@ -256,6 +257,12 @@ let draggingItem = null;
 let dragX = 0;
 let dragY = 0;
 let suppressNextClick = false;
+let score = 0;
+
+function addScore(delta) {
+  score = Math.max(0, score + delta);
+  if (scoreIndicator) scoreIndicator.textContent = score;
+}
 
 function loadLevel(idx) {
   stopSimulation();
@@ -346,6 +353,7 @@ function updateUI() {
   const sortedCount = state.items.filter((i) => i.sorted).length;
   sortedIndicator.textContent = `${sortedCount} / ${state.items.length}`;
   stepsIndicator.textContent = `${state.steps} / ${state.maxSteps}`;
+  if (scoreIndicator) scoreIndicator.textContent = score;
 }
 
 function renderPalette() {
@@ -424,9 +432,10 @@ function stepSimulation() {
           item.identified = true;
           bot.carrying = item;
           const scan = identifyObjectByClues(item.type);
+          addScore(50);
           state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[item.type].main, life: 1 });
           updateClueScanner(bot.id, scan);
-          setSupervisorMsg(`${bot.id} scanned clues → Identified ${scan.identifiedName}!`);
+          setSupervisorMsg(`${bot.id} scanned clues → Identified ${scan.identifiedName}! (+50 pts)`);
           playTone(660, 0.09, "triangle");
         }
       }
@@ -436,15 +445,17 @@ function stepSimulation() {
         const box = state.boxes.find((bx) => bx.x === bot.x && bx.y === bot.y && bx.type === bot.carrying.type);
         if (box) {
           if (box.count >= box.capacity) {
+            addScore(-30);
             playTone(200, 0.12, "sawtooth", 0.06);
-            setSupervisorMsg(`Storage box for ${ITEM_COLORS[box.type].name} is full (${box.count}/${box.capacity})!`);
+            setSupervisorMsg(`Storage box for ${ITEM_COLORS[box.type].name} is full (${box.count}/${box.capacity})! (-30 pts)`);
           } else {
             const itemName = ITEM_COLORS[bot.carrying.type].name;
             bot.carrying.sorted = true;
             bot.carrying = null;
             box.count++;
+            addScore(100);
             state.effects.push({ x: bot.x, y: bot.y, color: ITEM_COLORS[box.type].main, life: 1 });
-            setSupervisorMsg(`Awesome! ${itemName} delivered (${box.count}/${box.capacity}).`);
+            setSupervisorMsg(`Awesome! ${itemName} delivered (${box.count}/${box.capacity}). (+100 pts)`);
             playTone(880, 0.12, "triangle", 0.1);
           }
         }
@@ -533,8 +544,9 @@ canvas.addEventListener("pointerup", (e) => {
   if (box) {
     if (box.type === draggingItem.type) {
       if (box.count >= box.capacity) {
+        addScore(-30);
         playTone(200, 0.12, "sawtooth", 0.06);
-        setSupervisorMsg(`Storage box is full (${box.count}/${box.capacity})! Cannot exceed capacity.`);
+        setSupervisorMsg(`Storage box is full (${box.count}/${box.capacity})! (-30 pts)`);
       } else {
         draggingItem.sorted = true;
         draggingItem.collected = true;
@@ -542,8 +554,9 @@ canvas.addEventListener("pointerup", (e) => {
           if (b.carrying === draggingItem) b.carrying = null;
         });
         box.count++;
+        addScore(100);
         state.effects.push({ x: box.x, y: box.y, color: ITEM_COLORS[box.type].main, life: 1 });
-        setSupervisorMsg(`Manual sort! ${ITEM_COLORS[draggingItem.type].name} stored (${box.count}/${box.capacity}).`);
+        setSupervisorMsg(`Manual sort! ${ITEM_COLORS[draggingItem.type].name} stored (${box.count}/${box.capacity}). (+100 pts)`);
         playTone(880, 0.12, "triangle", 0.1);
         updateUI();
 
@@ -555,8 +568,9 @@ canvas.addEventListener("pointerup", (e) => {
         }
       }
     } else {
+      addScore(-30);
       playTone(200, 0.12, "sawtooth", 0.06);
-      setSupervisorMsg("Wrong storage box! Match the object's colour and category.");
+      setSupervisorMsg("Wrong storage box! Match the object's colour and category. (-30 pts)");
     }
   }
   draggingItem = null;
@@ -657,6 +671,9 @@ function updateDetectionTool() {
   if (state.toolLocked && !wasLocked) {
     playTone(740, 0.1, "triangle", 0.08);
     setSupervisorMsg("Detection Tool locked onto hidden target! Ready to run.");
+  } else if (wasLocked && !state.toolLocked) {
+    addScore(-10);
+    setSupervisorMsg("Unnecessary calibration adjustment! Tool unlocked. (-10 pts)");
   }
 }
 
